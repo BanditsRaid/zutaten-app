@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Zutaten-Diktat</title>
+  <meta name="theme-color" content="#14161b">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Zutaten">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+
+  <!-- Startseite -->
+  <section id="home" class="screen">
+    <h1>Zutaten-Diktat</h1>
+    <p class="sub">Abwiegen, ansagen, weiter. Ohne Tippen.</p>
+    <p id="noSpeech" class="warn" hidden>Dieser Browser kann keine Spracherkennung. Nimm Chrome (Android) oder Safari (iPhone). Tippen geht trotzdem.</p>
+
+    <button id="resumeBtn" class="big secondary" hidden>Weitermachen: <span></span></button>
+    <button id="freeBtn" class="big primary">🎙 Freihand-Diktat<small>„250 Gramm Mehl“ … „fertig“</small></button>
+
+    <h2>Rezepte <button id="newRecipeBtn" class="link">+ Neues Rezept</button></h2>
+    <p class="hint">Zutaten stehen schon fest, du sagst nur noch die Menge.</p>
+    <ul id="recipeList" class="cards"></ul>
+
+    <h2>Verlauf</h2>
+    <ul id="historyList" class="cards"></ul>
+
+    <details class="box">
+      <summary>Was kann ich sagen?</summary>
+      <ul class="help">
+        <li><b>„250 Gramm Mehl“</b>, „Mehl 250“, „zwei Eier“, „ein halber Liter Milch“</li>
+        <li>Erst die Zutat, dann wiegen: <b>„Mehl“</b> … <b>„250“</b></li>
+        <li><b>„rückgängig“</b> / „löschen“: letzten Eintrag entfernen</li>
+        <li><b>„fertig“</b> / „stopp“: beenden und speichern</li>
+        <li>Im Rezept: einfach <b>„80“</b>, außerdem <b>„weiter“</b> (überspringen) und <b>„zurück“</b></li>
+        <li>Ohne Einheit wird Gramm angenommen (bei Eiern, Bananen usw. Stück)</li>
+      </ul>
+    </details>
+    <details class="box">
+      <summary>Meine Wörter</summary>
+      <label class="field">Marken und Zutaten, die oft falsch verstanden werden, eine pro Zeile.
+        <textarea id="words" rows="6"></textarea>
+      </label>
+      <p class="hint">Falsch verstanden? Eintrag in der Liste antippen und korrigieren, die App merkt sich das.</p>
+      <ul id="aliasList" class="aliases"></ul>
+    </details>
+    <details class="box">
+      <summary>Einstellungen</summary>
+      <label class="row"><input type="checkbox" id="setSpeak"> Erkannte Einträge vorlesen</label>
+      <label class="row">Einheit, wenn keine genannt:
+        <select id="setUnit"><option value="g">g</option><option value="ml">ml</option></select>
+      </label>
+    </details>
+  </section>
+
+  <!-- Erfassung -->
+  <section id="session" class="screen" hidden>
+    <header class="bar">
+      <button id="backHome" class="icon" aria-label="Zurück">‹</button>
+      <input id="title" aria-label="Name der Mahlzeit">
+      <button id="finishBtn" class="pill">Fertig</button>
+    </header>
+
+    <div id="recipeCard" class="recipe-card" hidden>
+      <div id="rcProgress" class="progress"></div>
+      <div id="rcCurrent" class="current"></div>
+      <div id="rcHint" class="hint"></div>
+      <div class="two">
+        <button id="prevBtn">◀ Zurück</button>
+        <button id="skipBtn">Weiter ▶</button>
+      </div>
+    </div>
+
+    <button id="micBtn" class="mic"><span class="dot"></span><span id="micLabel">Zuhören starten</span></button>
+    <div id="pending" class="pending" hidden></div>
+    <div id="heard" class="heard"></div>
+    <div id="interim" class="interim"></div>
+
+    <ul id="items" class="items"></ul>
+
+    <form id="manualForm" class="manual">
+      <input id="manualInput" placeholder="oder tippen: 250 g Mehl" autocomplete="off" enterkeyhint="done">
+      <button aria-label="Hinzufügen">+</button>
+    </form>
+    <button id="undoBtn" class="wide">↶ Rückgängig</button>
+  </section>
+
+  <!-- Ergebnis -->
+  <section id="result" class="screen" hidden>
+    <header class="bar">
+      <button id="resultBack" class="icon" aria-label="Zurück">‹</button>
+      <h2 id="resultTitle"></h2>
+    </header>
+    <pre id="resultText" class="result"></pre>
+    <button id="shareBtn" class="big primary">Teilen …</button>
+    <button id="copyBtn" class="big secondary">Text kopieren</button>
+    <button id="asRecipeBtn" class="wide">Als Rezept speichern</button>
+    <button id="deleteEntryBtn" class="wide danger">Aus Verlauf löschen</button>
+  </section>
+
+  <!-- Rezept bearbeiten -->
+  <section id="recipeEdit" class="screen" hidden>
+    <header class="bar">
+      <button id="cancelRecipeBtn" class="icon" aria-label="Abbrechen">‹</button>
+      <h2>Rezept</h2>
+    </header>
+    <label class="field">Name<input id="recipeName" placeholder="z. B. Porridge"></label>
+    <label class="field">Zutaten, eine pro Zeile. Einheit optional in Klammern.
+      <textarea id="recipeItems" rows="9" placeholder="Haferflocken&#10;Milch (ml)&#10;Banane&#10;Erdnussbutter"></textarea>
+    </label>
+    <button id="saveRecipeBtn" class="big primary">Speichern</button>
+    <button id="deleteRecipeBtn" class="wide danger" hidden>Rezept löschen</button>
+  </section>
+
+</main>
+<div id="toast" class="toast" role="status"></div>
+
+<script src="parser.js"></script>
+<script src="vocab.js"></script>
+<script src="app.js"></script>
+<script>
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+</script>
+</body>
+</html>

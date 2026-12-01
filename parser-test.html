@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parser-Test</title>
+<style>
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; }
+  .ok { color: #187a46; } .fail { color: #c0392b; font-weight: bold; }
+  code { font-size: 13px; }
+</style>
+</head>
+<body>
+<h1 id="summary">Parser-Test</h1>
+<table><thead><tr><th>Eingabe</th><th>Erwartet</th><th>Ergebnis</th></tr></thead><tbody id="rows"></tbody></table>
+<script src="parser.js"></script>
+<script src="vocab.js"></script>
+<script>
+// [Eingabe, erwartet] – erwartet: {amount, unit, name} / {cmd} / {name} (nur Zutat) / null
+const CASES = [
+  ['250 Gramm Mehl',               { amount: 250, unit: 'g', name: 'Mehl' }],
+  ['250 g Mehl',                   { amount: 250, unit: 'g', name: 'Mehl' }],
+  ['250g Mehl',                    { amount: 250, unit: 'g', name: 'Mehl' }],
+  ['Mehl 250',                     { amount: 250, unit: null, name: 'Mehl' }],
+  ['Mehl 250 Gramm',               { amount: 250, unit: 'g', name: 'Mehl' }],
+  ['zweihundertfünfzig Gramm Zucker', { amount: 250, unit: 'g', name: 'Zucker' }],
+  ['fünfundzwanzig g Butter',      { amount: 25, unit: 'g', name: 'Butter' }],
+  ['einhundertzwanzig ml Milch',   { amount: 120, unit: 'ml', name: 'Milch' }],
+  ['tausend Gramm Kartoffeln',     { amount: 1000, unit: 'g', name: 'Kartoffeln' }],
+  ['1,5 kg Kartoffeln',            { amount: 1.5, unit: 'kg', name: 'Kartoffeln' }],
+  ['ein halber Liter Milch',       { amount: 0.5, unit: 'l', name: 'Milch' }],
+  ['anderthalb TL Salz',           { amount: 1.5, unit: 'TL', name: 'Salz' }],
+  ['zweieinhalb Esslöffel Öl',     { amount: 2.5, unit: 'EL', name: 'Öl' }],
+  ['2 Eier',                       { amount: 2, unit: null, name: 'Eier' }],
+  ['zwei Eier',                    { amount: 2, unit: null, name: 'Eier' }],
+  ['eine Banane',                  { amount: 1, unit: null, name: 'Banane' }],
+  ['80 Gramm von den Haferflocken', { amount: 80, unit: 'g', name: 'Haferflocken' }],
+  ['noch 10 Gramm Salz',           { amount: 10, unit: 'g', name: 'Salz' }],
+  ['eine Prise Salz',              { amount: 1, unit: 'Prise', name: 'Salz' }],
+  ['drei viertel Liter Wasser',    { amount: 0.75, unit: 'l', name: 'Wasser' }],
+  ['8',                            { amount: 8, unit: null, name: null }],
+  ['acht',                         { amount: 8, unit: null, name: null }],
+  ['80 Gramm',                     { amount: 80, unit: 'g', name: null }],
+  ['Erdnussbutter',                { name: 'Erdnussbutter' }],
+  ['rückgängig',                   { cmd: 'undo' }],
+  ['Löschen',                      { cmd: 'undo' }],
+  ['fertig',                       { cmd: 'stop' }],
+  ['Stopp',                        { cmd: 'stop' }],
+  ['weiter',                       { cmd: 'skip' }],
+  ['überspringen',                 { cmd: 'skip' }],
+  ['zurück',                       { cmd: 'back' }],
+];
+
+const guessCases = [['Eier', 'Stück'], ['Banane', 'Stück'], ['Mehl', 'g']];
+
+const P = window.ZutatenParser;
+const rows = document.getElementById('rows');
+let ok = 0, fail = 0;
+
+function check(input, exp, got) {
+  if (exp === null) return got === null;
+  if (!got) return false;
+  if ('cmd' in exp) return got.type === 'command' && got.cmd === exp.cmd;
+  if (!('amount' in exp)) return got.type === 'name' && got.name === exp.name;
+  return got.type === 'entry' && got.amount === exp.amount && got.unit === exp.unit && got.name === exp.name;
+}
+
+function addRow(input, exp, got, pass) {
+  const tr = document.createElement('tr');
+  [input, JSON.stringify(exp), JSON.stringify(got)].forEach((t, i) => {
+    const td = document.createElement('td');
+    td.textContent = t;
+    if (i === 2) td.className = pass ? 'ok' : 'fail';
+    tr.append(td);
+  });
+  rows.append(tr);
+}
+
+CASES.forEach(([input, exp]) => {
+  const got = P.parse(input);
+  const pass = check(input, exp, got);
+  pass ? ok++ : fail++;
+  addRow(input, exp, got, pass);
+});
+guessCases.forEach(([name, unit]) => {
+  const got = P.guessUnit(name, 'g');
+  const pass = got === unit;
+  pass ? ok++ : fail++;
+  addRow('guessUnit(' + name + ')', unit, got, pass);
+});
+
+// Wörterbuch: [verstanden, erwartet]
+const V = window.ZutatenVocab;
+const WORDS = ['Skyr', 'KoRo', 'Eis', 'Haferflocken', 'Erdnussbutter'];
+[
+  ['Skr', 'Skyr'], ['Skier', 'Skyr'], ['skyr', 'Skyr'],
+  ['Toro', 'KoRo'], ['Tore', 'KoRo'], ['Kore', 'KoRo'], ['Koro', 'KoRo'],
+  ['Toro Erdnussmus', 'KoRo Erdnussmus'], ['Erdnuss Butter', 'Erdnussbutter'],
+  ['Reis', 'Reis'], ['Mehl', 'Mehl'], ['Zucker', 'Zucker'], ['Tomaten', 'Tomaten']
+].forEach(([heard, exp]) => {
+  const got = V.match(heard, WORDS, {}).name;
+  const pass = got === exp;
+  pass ? ok++ : fail++;
+  addRow('Wörterbuch: ' + heard, exp, got, pass);
+});
+{
+  const got = V.match('Sky', WORDS, { sky: 'Skyr' }).name;
+  got === 'Skyr' ? ok++ : fail++;
+  addRow('Gelernt: Sky', 'Skyr', got, got === 'Skyr');
+}
+
+const s = document.getElementById('summary');
+s.textContent = `Parser-Test: ${ok} ok, ${fail} fehlgeschlagen`;
+s.className = fail ? 'fail' : 'ok';
+document.title = s.textContent;
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "Zutaten-Diktat",
+  "short_name": "Zutaten",
+  "description": "Zutatenmengen per Sprache erfassen",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14161b",
+  "theme_color": "#14161b",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
