@@ -25,6 +25,8 @@
     <button id="resumeBtn" class="big secondary" hidden>Weitermachen: <span></span></button>
     <button id="freeBtn" class="big primary">🎙 Freihand-Diktat<small>„250 Gramm Mehl“ … „fertig“</small></button>
 
+    <button id="dayBtn" class="big secondary">📅 Heute &amp; Verlauf<small id="dayBtnSub"></small></button>
+
     <h2>Rezepte <button id="newRecipeBtn" class="link">+ Neues Rezept</button></h2>
     <p class="hint">Zutaten stehen schon fest, du sagst nur noch die Menge.</p>
     <ul id="recipeList" class="cards"></ul>
@@ -52,6 +54,14 @@
       </label>
       <p class="hint">Falsch verstanden? Eintrag in der Liste antippen und korrigieren, die App merkt sich das.</p>
       <ul id="aliasList" class="aliases"></ul>
+    </details>
+    <details class="box">
+      <summary>Tagesziele</summary>
+      <p class="hint small">Leer lassen = kein Ziel. Die Tagesansicht zeigt dann Fortschrittsbalken.</p>
+      <label class="nut-field"><span>Energie (kcal)</span><input id="goal_kcal" inputmode="decimal" autocomplete="off" placeholder="z. B. 2000"></label>
+      <label class="nut-field"><span>Eiweiß (g)</span><input id="goal_protein" inputmode="decimal" autocomplete="off"></label>
+      <label class="nut-field"><span>Kohlenhydrate (g)</span><input id="goal_carbs" inputmode="decimal" autocomplete="off"></label>
+      <label class="nut-field"><span>Fett (g)</span><input id="goal_fat" inputmode="decimal" autocomplete="off"></label>
     </details>
     <details class="box">
       <summary>Einstellungen</summary>
@@ -108,14 +118,70 @@
       <strong id="portions">1</strong>
       <button id="porPlus" class="round" aria-label="Mehr Portionen">+</button>
     </div>
+    <div class="portions eaten">
+      <span>Davon gegessen</span>
+      <button id="eatMinus" class="round" aria-label="Weniger gegessen">−</button>
+      <strong id="eaten">1</strong>
+      <button id="eatPlus" class="round" aria-label="Mehr gegessen">+</button>
+    </div>
+    <label class="field">Datum und Uhrzeit<input type="datetime-local" id="mealDate"></label>
+    <p id="compactNote" class="hint small" hidden>Ältere Mahlzeit: Die Werte sind als Summe gespeichert und ändern sich nicht mehr.</p>
     <p id="nutWarn" class="warn" hidden></p>
     <table id="nutTable" class="nut"></table>
-    <p class="hint small">Werte aus Open Food Facts bzw. selbst eingetragen, ohne Gewähr.</p>
+    <p class="hint small">Werte aus Open Food Facts, dem BLS bzw. selbst eingetragen, ohne Gewähr.</p>
+
+    <details id="microBox" class="box micro">
+      <summary>Vitamine, Mineralstoffe &amp; Fettsäuren</summary>
+      <p id="microCoverage" class="hint small"></p>
+      <table id="microTable" class="nut"></table>
+      <p class="hint small">„≥“: Bei mindestens einer Zutat fehlt der Wert. Durchschnittswerte des gewählten BLS-Lebensmittels, nicht des konkreten Produkts. „% Bedarf“ bezieht sich auf die EU-Referenzmengen für Erwachsene, nicht auf dich persönlich. Selen ist im BLS nicht enthalten.</p>
+      <p class="hint small">Quelle: Max Rubner-Institut (2025): <a href="https://blsdb.de" target="_blank" rel="noopener">Bundeslebensmittelschlüssel (BLS) 4.0</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, gekürzter Auszug mit gerundeten Werten.</p>
+    </details>
 
     <button id="shareBtn" class="big primary">Teilen …</button>
     <button id="copyBtn" class="big secondary">Text kopieren</button>
     <button id="asRecipeBtn" class="wide">Als Rezept speichern</button>
     <button id="deleteEntryBtn" class="wide danger">Aus Verlauf löschen</button>
+  </section>
+
+  <!-- Tagesansicht -->
+  <section id="day" class="screen" hidden>
+    <header class="bar">
+      <button id="dayBack" class="icon" aria-label="Zurück">‹</button>
+      <h2 id="dayTitle"></h2>
+      <button id="allDaysBtn" class="link">Alle Tage</button>
+    </header>
+    <div class="daynav">
+      <button id="dayPrev" class="round" aria-label="Vorheriger Tag">‹</button>
+      <span id="dayDate"></span>
+      <button id="dayNext" class="round" aria-label="Nächster Tag">›</button>
+    </div>
+    <p id="dayEmpty" class="empty">An diesem Tag wurde nichts erfasst.</p>
+    <div id="dayData">
+      <ul id="goalBars" class="goals"></ul>
+      <p id="dayWarn" class="warn" hidden></p>
+      <table id="dayTable" class="nut"></table>
+      <details class="box micro">
+        <summary>Vitamine, Mineralstoffe &amp; Fettsäuren</summary>
+        <p id="dayMicroCov" class="hint small"></p>
+        <table id="dayMicroTable" class="nut"></table>
+        <p class="hint small">„≥“: Bei mindestens einer Zutat fehlt der Wert. „% Bedarf“ bezieht sich auf die EU-Referenzmengen für Erwachsene. Quelle: Max Rubner-Institut (2025), <a href="https://blsdb.de" target="_blank" rel="noopener">BLS 4.0</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, gekürzter Auszug.</p>
+      </details>
+      <h2>Mahlzeiten</h2>
+      <ul id="dayMeals" class="cards"></ul>
+    </div>
+  </section>
+
+  <!-- Verlauf -->
+  <section id="days" class="screen" hidden>
+    <header class="bar">
+      <button id="daysBack" class="icon" aria-label="Zurück">‹</button>
+      <h2>Verlauf</h2>
+    </header>
+    <svg id="chart" class="chart" role="group" aria-label="Kalorien der letzten 14 Tage" preserveAspectRatio="xMidYMid meet"></svg>
+    <p id="chartNote" class="hint small"></p>
+    <h2>Alle Tage</h2>
+    <ul id="dayList" class="cards"></ul>
   </section>
 
   <!-- Nährwerte zuordnen: Suche & Strichcode -->
@@ -136,6 +202,9 @@
       <div class="scan-view"><video id="scanVideo" playsinline muted></video><div class="frame"></div></div>
       <button id="scanCancel" class="wide">Scannen abbrechen</button>
     </div>
+    <h2>Grundlebensmittel (BLS)</h2>
+    <ul id="blsResults" class="cards"></ul>
+    <h2>Produkte (Open Food Facts)</h2>
     <p id="pickStatus" class="hint"></p>
     <ul id="pickResults" class="cards"></ul>
   </section>
@@ -158,6 +227,17 @@
       <label class="field">1 EL wiegt (g), Standard 15<input id="ffEL" inputmode="decimal" autocomplete="off" placeholder="15"></label>
       <label class="field">1 TL wiegt (g), Standard 5<input id="ffTL" inputmode="decimal" autocomplete="off" placeholder="5"></label>
     </details>
+    <div class="box ref">
+      <strong>Vitamine &amp; Co.</strong>
+      <p class="hint small">Vergleichbares Lebensmittel aus dem BLS. Fehlende Werte oben werden daraus ergänzt.</p>
+      <div id="refName" class="ref-name"></div>
+      <button type="button" id="refChange" class="link">Ändern</button>
+      <button type="button" id="refClear" class="link">Keine</button>
+      <div id="refPick">
+        <input id="refQuery" type="search" placeholder="BLS durchsuchen" autocomplete="off" aria-label="BLS durchsuchen">
+        <ul id="refResults" class="cards"></ul>
+      </div>
+    </div>
     <button id="ffSave" class="big primary">Speichern</button>
     <button id="ffOther" class="wide">Anderes Produkt suchen</button>
     <button id="ffDelete" class="wide danger" hidden>Zuordnung löschen</button>
@@ -196,6 +276,7 @@
 <script src="nutrition.js"></script>
 <script src="off.js"></script>
 <script src="scanner.js"></script>
+<script src="bls.js"></script>
 <script src="app.js"></script>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});

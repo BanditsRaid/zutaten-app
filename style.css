@@ -151,6 +151,44 @@ label.row select { width: auto; }
 .nut-field.sub span { padding-left: 16px; color: var(--muted); }
 .nut-field input { text-align: right; padding: 10px 12px; }
 
+/* Tag & Verlauf */
+.daynav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px; text-align: center; }
+.daynav span { flex: 1; font-weight: 600; }
+.daynav .round:disabled { opacity: .3; }
+.goals { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 12px; }
+.goal-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.goal-head strong { font-variant-numeric: tabular-nums; }
+.bar-track { height: 12px; border-radius: 6px; background: var(--surface2); overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 6px; background: var(--accent); }
+.goal.over .bar-fill { background: var(--warn); }
+.portions.eaten { margin-top: 0; }
+
+.chart { width: 100%; height: auto; display: block; background: var(--surface); border-radius: var(--radius); }
+.chart .grid { stroke: var(--surface2); stroke-width: 1; }
+.chart .axis { fill: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.chart .axis.today { fill: var(--text); font-weight: 700; }
+.chart .bar { fill: var(--accent); }
+.chart .bar.part { fill-opacity: .45; }
+.chart .hit { fill: transparent; }
+.chart .day { cursor: pointer; outline: none; }
+.chart .day:hover .bar, .chart .day:focus-visible .bar { fill: var(--text); }
+.chart .day:focus-visible .hit { stroke: var(--accent); stroke-width: 2; rx: 4; }
+.chart .goal-line { stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.chart .goal-label { fill: var(--warn); }
+
+/* Zusatzwerte & BLS-Referenz */
+a { color: var(--accent); }
+.micro { padding-left: 10px; padding-right: 10px; }
+.micro .nut { background: transparent; font-size: 16px; }
+.micro .nut th, .micro .nut td { padding: 8px 6px; }
+.micro .nut th { padding-top: 16px; color: var(--text); }
+.nut-field input.from-bls { border-color: var(--accent); }
+.ref { margin-bottom: 8px; }
+.ref .hint { margin: 2px 0 8px; }
+.ref-name { font-weight: 600; }
+.ref .cards { margin-top: 8px; }
+.ref .card, #refResults .card { background: var(--surface2); }
+
 .toast {
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
   background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 12px; max-width: 90vw;

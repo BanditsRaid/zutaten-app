@@ -19,6 +19,7 @@
 <script src="vocab.js"></script>
 <script src="nutrition.js"></script>
 <script src="scanner.js"></script>
+<script src="bls.js"></script>
 <script>
 // [Eingabe, erwartet] – erwartet: {amount, unit, name} / {cmd} / {name} (nur Zutat) / null
 const CASES = [
@@ -157,6 +158,56 @@ t('Format kcal', N.format('kcal', 123.6), '124 kcal');
 t('Format Salz', N.format('salt', 0.456), '0,46 g');
 t('Format Fett', N.format('fat', 3.25), '3,3 g');
 
+// ---------- Zusatzwerte ----------
+{
+  const a = { per100: {}, micro: { vitC: 10, calcium: 100, iron: null } };
+  const b = { per100: {}, micro: { vitC: 0, calcium: 50, iron: 2 }, unitWeights: { 'Stück': 60 } };
+  const l = { a, b };
+  const get = it => l[it.name] || null;
+  const m = N.sumMicros([{ name: 'a', amount: 200, unit: 'g' }, { name: 'b', amount: 2, unit: 'Stück' }], get, 2);
+  t('Mikro: Summe Calcium', m.total.calcium, 260);
+  t('Mikro: pro Portion Vitamin C', m.perPortion.vitC, 10);
+  t('Mikro: Eisen teilweise bekannt', [m.total.iron, !!m.incomplete.iron, !!m.incomplete.calcium], [2.4, true, false]);
+  t('Mikro: nie bekannt bleibt null', m.total.vitD, null);
+  const m2 = N.sumMicros([{ name: 'a', amount: 100, unit: 'g' }, { name: 'x', amount: 5, unit: 'g' }], get, 1);
+  t('Mikro: fehlende Zutat', [m2.covered, m2.count, m2.missing, !!m2.incomplete.calcium], [1, 2, ['x'], true]);
+  t('Prozent Vitamin C', N.percentOf(40, 80), 50);
+  t('Prozent ohne Referenz', N.percentOf(5, null), null);
+  t('Format µg -> mg', N.formatMicro(1400, 'µg'), '1,4 mg');
+  t('Format unbekannt', N.formatMicro(null, 'mg'), '–');
+}
+
+// ---------- Tage ----------
+{
+  const food = { per100: { kcal: 100, fat: 10, satFat: 1, carbs: 20, sugar: 5, fiber: 2, protein: 8, salt: 0.5 }, micro: { vitC: 10, calcium: 100 } };
+  const get = it => (it.name === 'x' ? food : null);
+  const meal = (over) => Object.assign({ id: 'a', title: 't', date: Date.now(), portions: 1, items: [{ name: 'x', amount: 200, unit: 'g' }] }, over);
+
+  t('dayKey lokal', N.dayKey(new Date(2026, 11, 1, 23, 59).getTime()), '2026-12-01');
+  t('dayKey nach Mitternacht', N.dayKey(new Date(2026, 11, 2, 0, 1).getTime()), '2026-12-02');
+  t('dayKey Jahreswechsel', N.dayKey(new Date(2027, 0, 1, 0, 0).getTime()), '2027-01-01');
+
+  t('Mahlzeit ganz gegessen', N.mealTotals(meal(), get).macro.kcal, 200);
+  t('Mahlzeit 1 von 4 Portionen', N.mealTotals(meal({ portions: 4 }), get).macro.kcal, 50);
+  t('Mahlzeit 1,5 von 4 Portionen', N.mealTotals(meal({ portions: 4, eaten: 1.5 }), get).macro.kcal, 75);
+  t('Mahlzeit 2 von 1 Portionen', N.mealTotals(meal({ eaten: 2 }), get).macro.protein, 32);
+  t('Mahlzeit Zusatzwerte', N.mealTotals(meal({ portions: 2 }), get).micro.calcium, 100);
+
+  const d = N.sumDay([meal(), meal({ portions: 4, eaten: 2 }), meal({ items: [{ name: 'y', amount: 50, unit: 'g' }] })], get);
+  t('Tag: Summe kcal', d.macro.kcal, 200 + 100);
+  t('Tag: fehlende Zutat', d.missingMacro, ['y']);
+  t('Tag: Zusatzwerte unvollständig', !!d.incompleteMicro.calcium, true);
+  t('Tag: Mahlzeiten', d.meals, 3);
+  t('Tag leer', N.sumDay([], get).macro.kcal, 0);
+
+  const c = N.compactEntry(meal({ portions: 2 }), get);
+  t('verdichtet: Flag', [c.compact, c.items[0].food === undefined], [true, true]);
+  t('verdichtet: gleiche Werte wie live', N.mealTotals(c, () => null).macro.kcal, N.mealTotals(meal({ portions: 2 }), get).macro.kcal);
+  t('verdichtet: Zusatzwerte', N.mealTotals(c, () => null).micro.vitC, N.mealTotals(meal({ portions: 2 }), get).micro.vitC);
+  t('verdichtet: mit gegessen 0,5', N.mealTotals(Object.assign({}, c, { eaten: 0.5 }), () => null).macro.kcal, 50);
+  t('nicht verdichtbar bei fehlenden Werten', N.compactEntry(meal({ items: [{ name: 'y', amount: 1, unit: 'g' }] }), get), null);
+}
+
 function summarize() {
   const s = document.getElementById('summary');
   s.textContent = `Parser-Test: ${ok} ok, ${fail} fehlgeschlagen`;
@@ -185,6 +236,28 @@ function drawEAN13(code) {
   [...bits].forEach((b, i) => { if (b === '1') x.fillRect((quiet + i) * m, 10, m, 140); });
   return c;
 }
+// ---------- BLS-Suche mit den echten Daten ----------
+ZutatenBLS.load().then(() => {
+  // [Eingabe, Muster für den ersten Treffer]
+  [
+    ['Banane', /^Banane roh$/], ['Bananen', /^Banane roh$/], ['Eier', /^Hühnerei roh$/], ['Ei', /^Hühnerei roh$/],
+    ['Haferflocken', /^Hafer Flocken$/], ['Milch', /^Vollmilch frisch/], ['Skyr', /^Skyr/], ['Magerquark', /Magerquark/],
+    ['KoRo Erdnussmus', /^Erdnussmus$/], ['Erdnussbutter', /^Erdnussbutter/], ['Apfel', /^Apfel roh$/], ['Olivenöl', /^Olivenöl$/],
+    ['Mehl', /^Weizen Mehl/], ['Butter', /butter/i], ['Reis', /^Reis /], ['Tomaten', /^Tomate/], ['Kartoffeln', /^Kartoffel/],
+    ['Zwiebel', /zwiebel/i], ['Karotte', /Karotte|Möhre/], ['Zucker', /zucker/i], ['Nudeln', /nudeln|teigwaren/i]
+  ].forEach(([q, re]) => {
+    const hits = ZutatenBLS.search(q, 5);
+    const first = hits[0] ? hits[0].name : '(nichts)';
+    const pass = re.test(first);
+    pass ? ok++ : fail++;
+    addRow('BLS-Suche: ' + q, String(re), hits.map(h => h.name).join(' | '), pass);
+  });
+  const ei = ZutatenBLS.get(ZutatenBLS.search('Ei', 1)[0].code);
+  t('BLS: Ei Eiweiß pro 100 g', ei.per100.protein > 12 && ei.per100.protein < 14, true);
+  t('BLS: Ei hat B12', ei.micro.b12 > 0, true);
+  summarize();
+}).catch(e => { t('BLS laden', String(e), 'ok'); summarize(); });
+
 document.title = 'läuft';
 ZutatenScanner.decodeCanvas(drawEAN13('4061458142229')).then(code => {
   t('Strichcode lesen (ZXing, EAN-13)', code, '4061458142229');
