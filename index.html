@@ -34,6 +34,7 @@
     <h2>Verlauf</h2>
     <ul id="historyList" class="cards"></ul>
 
+    <button id="importBtn" class="wide">📥 Mahlzeit einfügen</button>
     <button id="foodsBtn" class="wide">🥗 Meine Lebensmittel (<span id="foodsCount">0</span>)</button>
 
     <details class="box">
@@ -138,10 +139,40 @@
       <p class="hint small">Quelle: Max Rubner-Institut (2025): <a href="https://blsdb.de" target="_blank" rel="noopener">Bundeslebensmittelschlüssel (BLS) 4.0</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, gekürzter Auszug mit gerundeten Werten.</p>
     </details>
 
-    <button id="shareBtn" class="big primary">Teilen …</button>
+    <button id="sendBtn" class="big primary">📲 Mahlzeit senden<small>zum Übernehmen in der App</small></button>
+    <button id="linkBtn" class="wide">Link kopieren</button>
+    <button id="shareBtn" class="big secondary">Teilen … (nur Text)</button>
     <button id="copyBtn" class="big secondary">Text kopieren</button>
     <button id="asRecipeBtn" class="wide">Als Rezept speichern</button>
     <button id="deleteEntryBtn" class="wide danger">Aus Verlauf löschen</button>
+  </section>
+
+  <!-- Mahlzeit empfangen -->
+  <section id="import" class="screen" hidden>
+    <header class="bar">
+      <button id="importBack" class="icon" aria-label="Zurück">‹</button>
+      <h2>Mahlzeit empfangen</h2>
+    </header>
+    <label class="field">Link oder Text einfügen
+      <textarea id="impText" rows="3" placeholder="Hier den erhaltenen Link einfügen" autocomplete="off"></textarea>
+    </label>
+    <button id="impClip" class="wide">📋 Aus Zwischenablage einfügen</button>
+    <p id="impError" class="warn" hidden></p>
+    <div id="impPreview" hidden>
+      <h2 id="impTitle"></h2>
+      <p id="impMeta" class="hint"></p>
+      <ul id="impItems" class="items"></ul>
+      <div class="portions">
+        <span>Davon gegessen</span>
+        <button id="impMinus" class="round" aria-label="Weniger gegessen">−</button>
+        <strong id="impEaten">1</strong>
+        <button id="impPlus" class="round" aria-label="Mehr gegessen">+</button>
+      </div>
+      <p id="impWarn" class="warn" hidden></p>
+      <table id="impTable" class="nut"></table>
+      <button id="impAccept" class="big primary">Übernehmen</button>
+      <button id="impReject" class="wide">Verwerfen</button>
+    </div>
   </section>
 
   <!-- Tagesansicht -->
@@ -277,6 +308,7 @@
 <script src="off.js"></script>
 <script src="scanner.js"></script>
 <script src="bls.js"></script>
+<script src="share.js"></script>
 <script src="app.js"></script>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});

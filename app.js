@@ -555,6 +555,7 @@
     $('#eaten').textContent = fmtNum(entry.eaten == null ? 1 : entry.eaten);
     $('#mealDate').value = toLocalInput(entry.date);
     $('#compactNote').hidden = !entry.compact;
+    $('#sendBtn').hidden = $('#linkBtn').hidden = !!entry.compact;   // alte, verdichtete Mahlzeiten lassen sich nicht mehr senden
 
     const ul = $('#resultItems');
     ul.innerHTML = '';
@@ -833,6 +834,148 @@
       li.append(b); ul.append(li);
     });
     if (!Object.keys(days).length) ul.append(el('li', 'empty', 'Noch keine Mahlzeiten erfasst.'));
+  }
+
+  // ---------- Mahlzeit senden & empfangen ----------
+  const SH = window.ZutatenShare;
+  let incoming = null;        // geprüfte Mahlzeit aus einem Link: { …, items mit food, eaten }
+  let incomingSeq = 0;
+
+  function sendSummary(entry) {
+    const s = entrySum(entry);
+    const lines = [`${entry.title} – ${fmtDate(entry.date)}`];
+    entry.items.forEach(it => lines.push(`- ${it.name}: ${P.formatAmount(it.amount)} ${it.unit}`));
+    const per = s.portions > 1;
+    if (s.missing.length < entry.items.length) {
+      lines.push('', `${per ? `Pro Portion (${s.portions} Portionen)` : 'Insgesamt'}: ${N.format('kcal', (per ? s.perPortion : s.total).kcal)}`);
+    }
+    return lines.join('\n') + '\n\nIn der Zutaten-App öffnen:';
+  }
+
+  async function mealLink() {
+    return SH.linkFor(await SH.encode(resultEntry, entryFood));
+  }
+
+  async function sendMeal() {
+    let link;
+    try { link = await mealLink(); } catch (e) { toast('Link konnte nicht erstellt werden: ' + e.message, 5000); return; }
+    const text = sendSummary(resultEntry);
+    if (navigator.share) {
+      try { await navigator.share({ title: resultEntry.title, text, url: link }); return; } catch (e) {
+        if (e && e.name === 'AbortError') return;      // abgebrochen
+      }
+    }
+    copyText(text + '\n' + link);
+  }
+
+  // Link-Inhalt in eine Mahlzeit der eigenen App umwandeln (Vitamine kommen aus dem lokalen BLS)
+  async function prepareIncoming(d) {
+    try { await BLS.load(); } catch (e) { /* ohne BLS: nur Etikettwerte */ }
+    const items = d.items.map(it => {
+      let food = null;
+      if (it.food) {
+        const f = it.food, b = f.ref ? BLS.get(f.ref.code) : null;
+        food = { name: f.name, brand: f.brand, per100: f.per100, density: f.density, unitWeights: f.unitWeights,
+          ref: b ? { code: b.code, name: b.name } : null, micro: b ? b.micro : null };
+      }
+      return { name: it.name, amount: it.amount, unit: it.unit, food };
+    });
+    return Object.assign({}, d, { items, eaten: 1 });
+  }
+
+  function openImport(text) {
+    $('#impText').value = text || '';
+    resetImport();
+    show('import');
+    if (text) previewIncoming(text);
+  }
+
+  function resetImport() {
+    incoming = null;
+    $('#impError').hidden = true;
+    $('#impPreview').hidden = true;
+  }
+
+  async function previewIncoming(text) {
+    const seq = ++incomingSeq;
+    resetImport();
+    if (!SH.extract(text)) {
+      if (text.trim().length > 20) { $('#impError').hidden = false; $('#impError').textContent = 'Hier steckt keine Mahlzeit drin. Bitte den ganzen Link einfügen.'; }
+      return;
+    }
+    try {
+      const d = await SH.decode(text);
+      const prepared = await prepareIncoming(d);
+      if (seq !== incomingSeq) return;
+      incoming = prepared;
+      renderIncoming();
+    } catch (e) {
+      if (seq !== incomingSeq) return;
+      $('#impError').hidden = false;
+      $('#impError').textContent = e.message;
+    }
+  }
+
+  function renderIncoming() {
+    const m = incoming;
+    $('#impPreview').hidden = false;
+    $('#impTitle').textContent = m.title;
+    $('#impMeta').textContent = `${fmtDate(m.date)} · ${m.items.length} Zutaten · ${m.portions} ${m.portions === 1 ? 'Portion' : 'Portionen'}`;
+    const ul = $('#impItems'); ul.innerHTML = '';
+    m.items.forEach(it => {
+      const li = el('li');
+      const left = el('div', 'stack');
+      left.append(el('span', 'name', it.name), el('small', it.food ? '' : 'todo', it.food ? productLabel(it.food) : 'ohne Nährwerte'));
+      li.append(left, el('span', 'amt', `${P.formatAmount(it.amount)} ${it.unit}`));
+      ul.append(li);
+    });
+    $('#impEaten').textContent = fmtNum(m.eaten);
+    const t = N.mealTotals({ items: m.items, portions: m.portions, eaten: m.eaten }, it => it.food);
+    const table = $('#impTable'); table.innerHTML = '';
+    const head = el('tr'); head.append(el('th', '', `Für dich gezählt (${fmtNum(m.eaten)} von ${m.portions})`), el('th', 'num', '')); table.append(head);
+    N.KEYS.forEach(k => {
+      const tr = el('tr', N.SUB[k] ? 'sub' : '');
+      tr.append(el('td', '', N.LABELS[k]), el('td', 'num strong', N.format(k, t.macro[k])));
+      table.append(tr);
+    });
+    $('#impWarn').hidden = !t.missingMacro.length;
+    if (t.missingMacro.length) $('#impWarn').textContent = `Ohne Nährwerte bleiben: ${t.missingMacro.join(', ')}. Du kannst sie nach dem Übernehmen zuordnen.`;
+  }
+
+  function acceptIncoming() {
+    const m = incoming;
+    if (!m) return;
+    const same = m.id && history.find(h => h.id === m.id);
+    if (same) {
+      toast('Diese Mahlzeit ist schon vorhanden.', 3500);
+      incoming = null;
+      showResult(same, 'home');
+      return;
+    }
+    // unbekannte Lebensmittel übernehmen, eigene Zuordnungen bleiben unangetastet
+    m.items.forEach(it => {
+      const key = keyOf(it.name);
+      if (it.food && !foods[key]) foods[key] = Object.assign({ label: it.name, source: 'import' }, snapshot(it.food));
+    });
+    saveFoods();
+    const entry = {
+      id: m.id || uid(), title: m.title, date: m.date, portions: m.portions, eaten: m.eaten, recipeId: null,
+      items: m.items.map(it => (it.food ? { name: it.name, amount: it.amount, unit: it.unit, food: snapshot(it.food) } : { name: it.name, amount: it.amount, unit: it.unit }))
+    };
+    history = [entry].concat(history).sort((a, b) => b.date - a.date).slice(0, 3000);
+    compactOld();
+    store.set('history', history);
+    incoming = null;
+    toast('Mahlzeit übernommen ✓');
+    showResult(entry, 'home');
+  }
+
+  // Öffnet ein Link mit angehängter Mahlzeit die App, erscheint die Vorschau
+  function handleHash() {
+    if (!/^#m=/.test(location.hash)) return;
+    const text = location.href;
+    window.history.replaceState(null, '', location.pathname + location.search);   // Neuladen importiert nichts doppelt
+    openImport(text);
   }
 
   // ---------- Zuordnung: Suche & Strichcode ----------
@@ -1216,6 +1359,29 @@
     $('#eatPlus').addEventListener('click', () => changeEaten(0.5));
     $('#mealDate').addEventListener('change', e => changeMealDate(e.target.value));
 
+    $('#sendBtn').addEventListener('click', sendMeal);
+    $('#linkBtn').addEventListener('click', async () => {
+      try { copyText(await mealLink()); } catch (e) { toast('Link konnte nicht erstellt werden: ' + e.message, 5000); }
+    });
+    $('#importBtn').addEventListener('click', () => openImport(''));
+    $('#importBack').addEventListener('click', () => { incoming = null; show('home'); });
+    let impTimer;
+    $('#impText').addEventListener('input', e => { clearTimeout(impTimer); impTimer = setTimeout(() => previewIncoming(e.target.value), 300); });
+    $('#impClip').addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        $('#impText').value = text;
+        previewIncoming(text);
+      } catch (e) { toast('Zwischenablage nicht lesbar. Bitte den Link ins Feld einfügen.', 4000); }
+    });
+    $('#impEaten') && ['impMinus', 'impPlus'].forEach(id => $('#' + id).addEventListener('click', () => {
+      if (!incoming) return;
+      incoming.eaten = Math.max(0.5, Math.min(50, incoming.eaten + (id === 'impPlus' ? 0.5 : -0.5)));
+      renderIncoming();
+    }));
+    $('#impAccept').addEventListener('click', acceptIncoming);
+    $('#impReject').addEventListener('click', () => { incoming = null; show('home'); });
+
     $('#dayBtn').addEventListener('click', () => openDay(todayKey()));
     $('#dayBack').addEventListener('click', () => show('home'));
     $('#dayPrev').addEventListener('click', () => openDay(shiftDay(viewDay, -1)));
@@ -1295,4 +1461,6 @@
   if (compactOld()) store.set('history', history);
   bind();
   show('home');
+  handleHash();
+  window.addEventListener('hashchange', handleHash);
 })();

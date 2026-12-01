@@ -20,6 +20,7 @@
 <script src="nutrition.js"></script>
 <script src="scanner.js"></script>
 <script src="bls.js"></script>
+<script src="share.js"></script>
 <script>
 // [Eingabe, erwartet] – erwartet: {amount, unit, name} / {cmd} / {name} (nur Zutat) / null
 const CASES = [
@@ -257,6 +258,57 @@ ZutatenBLS.load().then(() => {
   t('BLS: Ei hat B12', ei.micro.b12 > 0, true);
   summarize();
 }).catch(e => { t('BLS laden', String(e), 'ok'); summarize(); });
+
+// ---------- Mahlzeit als Link ----------
+(async () => {
+  const SH = ZutatenShare;
+  const mk = i => ({ per100: { kcal: 100 + i, fat: 1.5, satFat: 0.5, carbs: 10, sugar: 2, fiber: null, protein: 8.25, salt: 0.1 }, name: 'Produkt ' + i, brand: 'Marke', density: i === 1 ? 1.03 : 1, unitWeights: i === 2 ? { 'Stück': 60 } : {}, ref: { code: 'E111100', name: 'Hühnerei roh' }, micro: { vitC: 5 } });
+  const entry = { id: 'abc123', title: 'Pfannkuchen für zwei', date: new Date(2026, 11, 1, 19, 30).getTime(), portions: 2, eaten: 1,
+    items: Array.from({ length: 8 }, (_, i) => ({ name: 'Zutat ' + i, amount: 10 + i, unit: i === 2 ? 'Stück' : 'g' })) };
+  const payload = await SH.encode(entry, it => mk(Number(it.name.slice(6))));
+  const link = SH.linkFor(payload, 'https://beispiel.github.io/zutaten-app/');
+  addRow('Link-Länge (8 Zutaten)', '< 2500 Zeichen', link.length + ' Zeichen', link.length < 2500); link.length < 2500 ? ok++ : fail++;
+  t('Link: Präfix', payload.slice(0, 2), SH.canCompress ? 'z.' : 'j.');
+
+  const d = await SH.decode('Pfannkuchen\n- Zutat 0: 10 g\n\nIn der Zutaten-App öffnen:\n' + link);
+  t('Rundlauf: Kopf', [d.id, d.title, d.date, d.portions, d.items.length], ['abc123', entry.title, entry.date, 2, 8]);
+  t('Rundlauf: Zutat', [d.items[2].name, d.items[2].amount, d.items[2].unit], ['Zutat 2', 12, 'Stück']);
+  t('Rundlauf: Nährwerte', [d.items[3].food.per100.kcal, d.items[3].food.per100.fiber, d.items[3].food.per100.protein], [103, null, 8.25]);
+  t('Rundlauf: Einheitengewicht + Dichte + Ref', [d.items[2].food.unitWeights['Stück'], d.items[1].food.density, d.items[5].food.ref.code], [60, 1.03, 'E111100']);
+  t('Rundlauf: kein Vitamin im Link', 'micro' in d.items[0].food, false);
+  t('nackter Text statt Link', (await SH.decode(payload)).title, entry.title);
+
+  const rejects = async (label, text) => {
+    let msg = null;
+    try { await SH.decode(text); } catch (e) { msg = e.message; }
+    t('abgelehnt: ' + label, !!msg, true);
+    return msg;
+  };
+  const raw = obj => 'j.' + btoa(unescape(encodeURIComponent(JSON.stringify(obj)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const good = { v: 1, id: 'x', t: 'T', d: Date.now(), p: 1, i: [['Mehl', 100, 'g', -1]], f: [] };
+  t('Kontrolle: gültiger Rohtext', (await SH.decode(raw(good))).items[0].name, 'Mehl');
+  await rejects('leer', '');
+  await rejects('kein Link', 'Hallo, wie geht es dir?');
+  await rejects('abgeschnitten', link.slice(0, link.length - 25));
+  await rejects('Müll nach Präfix', 'z.AAAA');
+  await rejects('falsche Version', raw(Object.assign({}, good, { v: 2 })));
+  await rejects('Menge als Text', raw(Object.assign({}, good, { i: [['Mehl', '100', 'g', -1]] })));
+  await rejects('Menge unendlich', 'j.' + btoa(JSON.stringify(good).replace('100', '1e999')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+  await rejects('negative Menge', raw(Object.assign({}, good, { i: [['Mehl', -5, 'g', -1]] })));
+  await rejects('Verweis ins Leere', raw(Object.assign({}, good, { i: [['Mehl', 5, 'g', 3]] })));
+  await rejects('zu viele Zutaten', raw(Object.assign({}, good, { i: Array.from({ length: 61 }, () => ['Mehl', 1, 'g', -1]) })));
+  await rejects('zu langer Name', raw(Object.assign({}, good, { i: [['x'.repeat(500), 1, 'g', -1]] })));
+  await rejects('Datum unsinnig', raw(Object.assign({}, good, { d: 5 })));
+  await rejects('Nährwerte falsche Länge', raw(Object.assign({}, good, { f: [{ n: 'a', b: '', k: [1, 2] }], i: [['Mehl', 1, 'g', 0]] })));
+  await rejects('Nährwert als Text', raw(Object.assign({}, good, { f: [{ n: 'a', b: '', k: ['x', 1, 1, 1, 1, 1, 1, 1] }], i: [['Mehl', 1, 'g', 0]] })));
+  await rejects('kein Objekt', raw([1, 2, 3]));
+  await rejects('riesig', 'z.' + 'A'.repeat(70000));
+  const tag = await SH.decode(raw(Object.assign({}, good, { t: '<img src=x onerror=alert(1)>', i: [['<b>Mehl</b>', 1, 'g', -1]] })));
+  t('Skript-Zeichen bleiben reiner Text', [tag.title, tag.items[0].name], ['<img src=x onerror=alert(1)>', '<b>Mehl</b>']);
+  const ctl = await SH.decode(raw(Object.assign({}, good, { t: 'A\u0000B\u001fC' })));
+  t('Steuerzeichen entfernt', ctl.title, 'ABC');
+  summarize();
+})().catch(e => { t('Link-Tests', String(e && e.stack || e), 'ok'); summarize(); });
 
 document.title = 'läuft';
 ZutatenScanner.decodeCanvas(drawEAN13('4061458142229')).then(code => {

@@ -1,7 +1,7 @@
 /* Service Worker: erst Netz, bei fehlender Verbindung aus dem Cache.
  * So kommen Änderungen sofort an und die App startet trotzdem offline. */
-const CACHE = 'zutaten-v5';
-const FILES = ['./', 'index.html', 'style.css', 'parser.js', 'vocab.js', 'nutrition.js', 'off.js', 'scanner.js', 'bls.js', 'app.js',
+const CACHE = 'zutaten-v6';
+const FILES = ['./', 'index.html', 'style.css', 'parser.js', 'vocab.js', 'nutrition.js', 'off.js', 'scanner.js', 'bls.js', 'share.js', 'app.js',
   'bls.json', 'vendor/zxing.min.js', 'manifest.json', 'icon.svg'];
 
 self.addEventListener('install', e => {
