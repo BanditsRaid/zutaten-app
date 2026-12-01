@@ -32,6 +32,8 @@
     <h2>Verlauf</h2>
     <ul id="historyList" class="cards"></ul>
 
+    <button id="foodsBtn" class="wide">🥗 Meine Lebensmittel (<span id="foodsCount">0</span>)</button>
+
     <details class="box">
       <summary>Was kann ich sagen?</summary>
       <ul class="help">
@@ -98,11 +100,78 @@
       <button id="resultBack" class="icon" aria-label="Zurück">‹</button>
       <h2 id="resultTitle"></h2>
     </header>
-    <pre id="resultText" class="result"></pre>
+    <ul id="resultItems" class="items r-items"></ul>
+
+    <div class="portions">
+      <span>Portionen</span>
+      <button id="porMinus" class="round" aria-label="Weniger Portionen">−</button>
+      <strong id="portions">1</strong>
+      <button id="porPlus" class="round" aria-label="Mehr Portionen">+</button>
+    </div>
+    <p id="nutWarn" class="warn" hidden></p>
+    <table id="nutTable" class="nut"></table>
+    <p class="hint small">Werte aus Open Food Facts bzw. selbst eingetragen, ohne Gewähr.</p>
+
     <button id="shareBtn" class="big primary">Teilen …</button>
     <button id="copyBtn" class="big secondary">Text kopieren</button>
     <button id="asRecipeBtn" class="wide">Als Rezept speichern</button>
     <button id="deleteEntryBtn" class="wide danger">Aus Verlauf löschen</button>
+  </section>
+
+  <!-- Nährwerte zuordnen: Suche & Strichcode -->
+  <section id="foodPick" class="screen" hidden>
+    <header class="bar">
+      <button id="pickBack" class="icon" aria-label="Zurück">‹</button>
+      <h2>Nährwerte: <span id="pickTitle"></span></h2>
+    </header>
+    <form id="pickForm" class="manual">
+      <input id="pickQuery" type="search" placeholder="Produkt suchen, z. B. Skyr" autocomplete="off" enterkeyhint="search">
+      <button aria-label="Suchen">🔍</button>
+    </form>
+    <div class="two gap">
+      <button id="scanBtn">📷 Strichcode</button>
+      <button id="manualFoodBtn">✎ Selbst eintragen</button>
+    </div>
+    <div id="scanBox" class="scan" hidden>
+      <div class="scan-view"><video id="scanVideo" playsinline muted></video><div class="frame"></div></div>
+      <button id="scanCancel" class="wide">Scannen abbrechen</button>
+    </div>
+    <p id="pickStatus" class="hint"></p>
+    <ul id="pickResults" class="cards"></ul>
+  </section>
+
+  <!-- Nährwerte eintragen / prüfen -->
+  <section id="foodForm" class="screen" hidden>
+    <header class="bar">
+      <button id="formBack" class="icon" aria-label="Zurück">‹</button>
+      <h2 id="formTitle"></h2>
+    </header>
+    <label class="field">Produkt (optional)<input id="ffProduct" autocomplete="off"></label>
+    <p class="hint">Werte pro 100 g (bei Getränken pro 100 ml), wie auf dem Etikett. Bitte kurz mit der Packung vergleichen.</p>
+    <div id="ffFields" class="nut-form"></div>
+    <label class="field">1 <span id="ffUnitName">Stück</span> wiegt (g), falls du in Stück zählst
+      <input id="ffUnitWeight" inputmode="decimal" autocomplete="off" placeholder="z. B. 60">
+    </label>
+    <details id="ffConvert" class="box">
+      <summary>Umrechnung für ml und Löffel</summary>
+      <label class="field">1 ml wiegt (g), Standard 1<input id="ffDensity" inputmode="decimal" autocomplete="off" placeholder="1"></label>
+      <label class="field">1 EL wiegt (g), Standard 15<input id="ffEL" inputmode="decimal" autocomplete="off" placeholder="15"></label>
+      <label class="field">1 TL wiegt (g), Standard 5<input id="ffTL" inputmode="decimal" autocomplete="off" placeholder="5"></label>
+    </details>
+    <button id="ffSave" class="big primary">Speichern</button>
+    <button id="ffOther" class="wide">Anderes Produkt suchen</button>
+    <button id="ffDelete" class="wide danger" hidden>Zuordnung löschen</button>
+  </section>
+
+  <!-- Meine Lebensmittel -->
+  <section id="foods" class="screen" hidden>
+    <header class="bar">
+      <button id="foodsBack" class="icon" aria-label="Zurück">‹</button>
+      <h2>Meine Lebensmittel</h2>
+      <button id="newFoodBtn" class="link">+ Neu</button>
+    </header>
+    <p class="hint">Jede Zutat wird einmal einem Produkt zugeordnet. Danach rechnet die App automatisch.</p>
+    <ul id="foodList" class="cards"></ul>
   </section>
 
   <!-- Rezept bearbeiten -->
@@ -124,6 +193,9 @@
 
 <script src="parser.js"></script>
 <script src="vocab.js"></script>
+<script src="nutrition.js"></script>
+<script src="off.js"></script>
+<script src="scanner.js"></script>
 <script src="app.js"></script>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});

@@ -118,6 +118,39 @@ label.row select { width: auto; }
 
 .result { background: var(--surface); border-radius: var(--radius); padding: 16px; white-space: pre-wrap; font: 18px/1.6 ui-monospace, Menlo, Consolas, monospace; }
 
+/* Ergebnis mit Nährwerten */
+.r-items li:not(.empty) { align-items: flex-start; }
+.stack { display: flex; flex-direction: column; min-width: 0; }
+.stack.right { align-items: flex-end; text-align: right; }
+.stack small { color: var(--muted); font-size: 14px; font-weight: 400; }
+.stack small.todo { color: var(--warn); font-weight: 600; }
+.r-items li.missing { outline: 2px dashed color-mix(in srgb, var(--warn) 70%, transparent); }
+
+.portions { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 16px 0 8px; font-size: 19px; }
+.portions strong { font-size: 28px; min-width: 2ch; text-align: center; }
+.round { width: 56px; height: 56px; border-radius: 50%; background: var(--surface2); font-size: 28px; line-height: 1; }
+
+.nut { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; margin: 8px 0; }
+.nut th, .nut td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--surface2); }
+.nut th { color: var(--muted); font-weight: 600; font-size: 15px; }
+.nut tr:last-child td { border-bottom: 0; }
+.nut .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nut .strong { font-weight: 700; }
+.nut tr.sub td:first-child { padding-left: 30px; color: var(--muted); font-size: 16px; }
+.small { font-size: 14px; }
+
+/* Zuordnung */
+.two.gap { margin: 10px 0; }
+.scan { margin: 10px 0; }
+.scan-view { position: relative; border-radius: var(--radius); overflow: hidden; background: #000; aspect-ratio: 4 / 3; }
+.scan-view video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan-view .frame { position: absolute; left: 8%; right: 8%; top: 32%; bottom: 32%; border: 3px solid var(--accent); border-radius: 12px; box-shadow: 0 0 0 999px rgba(0, 0, 0, .35); }
+
+.nut-form { display: grid; gap: 8px; background: var(--surface); border-radius: var(--radius); padding: 12px 14px; }
+.nut-field { display: grid; grid-template-columns: 1fr 110px; align-items: center; gap: 10px; }
+.nut-field.sub span { padding-left: 16px; color: var(--muted); }
+.nut-field input { text-align: right; padding: 10px 12px; }
+
 .toast {
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
   background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 12px; max-width: 90vw;
